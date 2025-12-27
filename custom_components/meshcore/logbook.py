@@ -120,6 +120,21 @@ async def handle_channel_message(event, coordinator) -> None:
         if sender_pubkey:
             event_data["pubkey_prefix"] = sender_pubkey
 
+        # Add signal quality data from payload (direct from CHANNEL_MSG_RECV event)
+        if "SNR" in payload:
+            event_data["snr"] = payload["SNR"]
+
+        if "RSSI" in payload:
+            event_data["rssi"] = payload["RSSI"]
+
+        if "path_len" in payload:
+            event_data["path_len"] = payload["path_len"]
+            if payload["path_len"] != 255:
+                event_data["hops"] = payload["path_len"]
+
+        if "sender_timestamp" in payload:
+            event_data["sender_timestamp"] = payload["sender_timestamp"]
+
         # Correlate with RX_LOG data - delay 500ms to collect multiple receptions
         try:
             timestamp = payload.get("sender_timestamp")
@@ -202,6 +217,26 @@ def handle_contact_message(event, coordinator) -> None:
             "timestamp": datetime.now().isoformat(),
             "message_type": "direct"  # Explicit message type for filtering
         }
+
+        # Add signal quality and routing data from payload
+        if "SNR" in payload:
+            event_data["snr"] = payload["SNR"]
+
+        if "RSSI" in payload:
+            event_data["rssi"] = payload["RSSI"]
+
+        if "path_len" in payload:
+            event_data["path_len"] = payload["path_len"]
+            # path_len of 255 typically means direct connection (no path info)
+            if payload["path_len"] != 255:
+                event_data["hops"] = payload["path_len"]
+
+        if "sender_timestamp" in payload:
+            event_data["sender_timestamp"] = payload["sender_timestamp"]
+
+        # Add any other available metadata
+        if "txt_type" in payload:
+            event_data["txt_type"] = payload["txt_type"]
 
         # Fire event
         hass.bus.async_fire(EVENT_MESHCORE_MESSAGE, event_data)
